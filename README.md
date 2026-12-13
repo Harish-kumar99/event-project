@@ -2,7 +2,7 @@
 
 A full-stack MERN (MongoDB, Express, React, Node.js) web application for discovering events, requesting ticket bookings with email OTP verification, and managing events and booking confirmations through user and admin dashboards.
 
---- 
+---
 
 ## Features
 
