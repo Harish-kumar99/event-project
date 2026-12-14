@@ -12,6 +12,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "build": "node -c index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
