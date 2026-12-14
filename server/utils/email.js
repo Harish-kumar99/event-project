@@ -2,13 +2,73 @@ const nodemailer = require("nodemailer");
 const dotenv = require("dotenv");
 dotenv.config();
 
-const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-    },
-});
+let transporter;
+
+const getTransporter = () => {
+    if (!transporter) {
+        transporter = nodemailer.createTransport({
+            service: "gmail",
+            auth: {
+                user: process.env.EMAIL_USER,
+                pass: process.env.EMAIL_PASS,
+            },
+            connectionTimeout: 10000,
+            greetingTimeout: 10000,
+            socketTimeout: 15000,
+        });
+    }
+    return transporter;
+};
+
+/**
+ * Sends email over HTTPS via a Google Apps Script Web App bound to Gmail.
+ * Required on platforms like Render Free Tier that block outbound SMTP ports.
+ */
+const sendViaGoogleScript = async ({ to, subject, text, html }) => {
+    const response = await fetch(process.env.GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+            secret: process.env.GOOGLE_SCRIPT_SECRET || "",
+            to,
+            subject,
+            text,
+            html,
+        }),
+        redirect: "follow",
+        signal: AbortSignal.timeout(15000),
+    });
+
+    const rawBody = await response.text();
+    if (!response.ok) {
+        throw new Error(`Google Script HTTP ${response.status}: ${rawBody.slice(0, 200)}`);
+    }
+
+    let data;
+    try {
+        data = JSON.parse(rawBody);
+    } catch {
+        throw new Error(
+            "Google Script returned a non-JSON response. Make sure the Web App is deployed with 'Who has access: Anyone'."
+        );
+    }
+
+    if (!data.ok) {
+        throw new Error(data.error || "Google Script failed to send email");
+    }
+};
+
+const sendEmail = async (mailOptions) => {
+    if (process.env.GOOGLE_SCRIPT_URL) {
+        await sendViaGoogleScript(mailOptions);
+        return;
+    }
+
+    await getTransporter().sendMail({
+        from: process.env.EMAIL_USER,
+        ...mailOptions,
+    });
+};
 
 
 // ==========================================
@@ -90,7 +150,7 @@ exports.sendOtpEmail = async (email, otp, type) => {
     };
 
     try {
-        await transporter.sendMail(mailOptions);
+        await sendEmail(mailOptions);
         console.log(`OTP email sent to ${email} for ${type}`);
     }
     catch (error) {
@@ -186,7 +246,7 @@ exports.sendBookingEmail = async (email, bookingDetails) => {
     };
 
     try {
-        await transporter.sendMail(mailOptions);
+        await sendEmail(mailOptions);
         console.log(`Booking confirmation email sent to ${email}`);
     }
     catch (error) {

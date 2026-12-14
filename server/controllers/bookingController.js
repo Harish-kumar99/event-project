@@ -8,11 +8,16 @@ const generateOtp = () => {
 }
 
 exports.sendBookingOtp = async (req, res) => {
-    const otp = generateOtp();
-    await Otp.findOneAndDelete({ email: req.user.email, action: 'event_booking' }); // Delete any existing OTP for this email and action
-    await Otp.create({ email: req.user.email, otp, action: 'event_booking' });
-    await sendOtpEmail(req.user.email, otp, 'event_booking');
-    res.status(200).json({ message: 'OTP sent to your email' });
+    try {
+        const otp = generateOtp();
+        await Otp.findOneAndDelete({ email: req.user.email, action: 'event_booking' }); // Delete any existing OTP for this email and action
+        await Otp.create({ email: req.user.email, otp, action: 'event_booking' });
+        await sendOtpEmail(req.user.email, otp, 'event_booking');
+        res.status(200).json({ message: 'OTP sent to your email' });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: 'Failed to send OTP email' });
+    }
 }
 
 exports.bookEvent = async (req, res) => {
