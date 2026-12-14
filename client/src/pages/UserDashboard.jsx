@@ -5,18 +5,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FaTicketAlt, FaTimesCircle } from 'react-icons/fa';
 
 const UserDashboard = () => {
-    const { user } = useContext(AuthContext);
+    const { user, loading: authLoading } = useContext(AuthContext);
     const navigate = useNavigate();
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        if (authLoading) return;
         if (!user) {
             navigate('/login');
             return;
         }
         fetchBookings();
-    }, [user, navigate]);
+    }, [user, authLoading, navigate]);
 
     const fetchBookings = async () => {
         try {
@@ -46,10 +47,10 @@ const UserDashboard = () => {
         <div className="max-w-6xl mx-auto">
             <div className="bg-white rounded-2xl shadow-sm p-6 sm:p-8 mb-8 border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-6">
                 <div className="w-20 h-20 bg-gray-200 text-gray-900 rounded-full flex items-center justify-center text-3xl font-bold uppercase tracking-widest shrink-0">
-                    {user?.name.charAt(0)}
+                    {user?.name?.charAt(0) || user?.email?.charAt(0) || '?'}
                 </div>
                 <div className="flex flex-col items-center sm:items-start">
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">Welcome, {user?.name}!</h1>
+                    <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">Welcome, {user?.name || user?.email}!</h1>
                     <p className="text-gray-500 flex items-center justify-center sm:justify-start gap-2">
                         <span className="w-2 h-2 rounded-full bg-green-500"></span> User Dashboard
                     </p>
@@ -99,7 +100,7 @@ const UserDashboard = () => {
                                         <div className="text-sm text-gray-500 mb-4 space-y-1">
                                             <p><strong className="text-gray-700">Date:</strong> {new Date(booking.eventId.date).toLocaleDateString()}</p>
                                             <p><strong className="text-gray-700">Amount:</strong> {booking.amount === 0 ? 'Free' : `₹${booking.amount}`}</p>
-                                            <p><strong className="text-gray-700">Requested:</strong> {new Date(booking.bookedAt).toLocaleDateString()}</p>
+                                            <p><strong className="text-gray-700">Requested:</strong> {new Date(booking.timestamp).toLocaleDateString()}</p>
                                         </div>
                                     </>
                                 ) : (

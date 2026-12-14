@@ -31,7 +31,7 @@ const eventSchema = new mongoose.Schema({
     },
     availableSeats: {
         type: Number,
-        required: true,
+        default: 0
     },
     imageUrl: {
         type: String,

@@ -64,10 +64,6 @@ exports.confirmBooking = async (req, res) => {
         return res.status(400).json({ message: 'Invalid payment status' });
     }
 
-    if (paymentStatus === 'not_paid'){
-        return res.status(400).json({ message: 'Payment not done, booking cannot be confirmed' });
-    }
-
     try {
         const booking = await Booking.findById(req.params.id).populate('userId').populate('eventId');
         if (!booking) {
@@ -112,6 +108,10 @@ exports.confirmBooking = async (req, res) => {
 
 exports.getUserBookings = async (req, res) => {
     try {
+        if (req.user.role === 'admin') {
+            const bookings = await Booking.find().populate('userId').populate('eventId');
+            return res.status(200).json(bookings);
+        }
         const bookings = await Booking.find({ userId: req.user._id }).populate('eventId');
         res.status(200).json(bookings);
     } catch (error) {
@@ -127,7 +127,7 @@ exports.cancelBooking = async (req, res) => {
             return res.status(404).json({ message: 'Booking not found' });
         }
 
-        if (booking.userId.toString() !== req.user._id.toString()) {
+        if (booking.userId.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
             return res.status(403).json({ message: 'You are not authorized to cancel this booking' });
         }
         

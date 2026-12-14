@@ -10,6 +10,7 @@ const EventDetail = () => {
     const { user } = useContext(AuthContext);
     const [event, setEvent] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [bookingStatus, setBookingStatus] = useState(null);
     const [bookingLoading, setBookingLoading] = useState(false);
     const [otp, setOtp] = useState('');
     const [showOTP, setShowOTP] = useState(false);
@@ -17,18 +18,63 @@ const EventDetail = () => {
     const [successMsg, setSuccessMsg] = useState('');
 
     useEffect(() => {
+        const controller = new AbortController();
+
         const fetchEvent = async () => {
+            setLoading(true);
+            setError('');
             try {
-                const { data } = await api.get(`/events/${id}`);
+                const { data } = await api.get(`/events/${id}`, {
+                    signal: controller.signal,
+                });
                 setEvent(data);
             } catch (err) {
+                if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') {
+                    return;
+                }
                 setError('Failed to load event details.');
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
             }
         };
+
         fetchEvent();
+
+        return () => controller.abort();
     }, [id]);
+
+    useEffect(() => {
+        if (!user) {
+            setBookingStatus(null);
+            return;
+        }
+
+        const controller = new AbortController();
+
+        const fetchBookingStatus = async () => {
+            try {
+                const { data } = await api.get(`/events/${id}/status`, {
+                    signal: controller.signal,
+                });
+                setBookingStatus(data.status);
+            } catch (err) {
+                if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') {
+                    return;
+                }
+                if (err.response?.status === 404) {
+                    setBookingStatus(null);
+                    return;
+                }
+                console.error('Failed to fetch booking status:', err);
+            }
+        };
+
+        fetchBookingStatus();
+
+        return () => controller.abort();
+    }, [id, user]);
 
     const handleBooking = async () => {
         if (!user) {
@@ -47,6 +93,7 @@ const EventDetail = () => {
             } else {
                 await api.post('/bookings', { eventId: event._id, otp });
                 setSuccessMsg('Booking requested! Awaiting admin confirmation.');
+                setBookingStatus('pending');
                 setShowOTP(false);
                 // Update local seats count dynamically after booking
                 setEvent({ ...event, availableSeats: event.availableSeats - 1 });
@@ -62,6 +109,19 @@ const EventDetail = () => {
     if (error && !event) return <div className="text-center py-20 text-xl text-red-500">{error || 'Event not found'}</div>;
 
     const isSoldOut = event.availableSeats <= 0;
+    const isPending = bookingStatus === 'pending';
+    const isConfirmed = bookingStatus === 'confirmed';
+    const isAlreadyBooked = isPending || isConfirmed;
+
+    const getButtonText = () => {
+        if (bookingLoading) return 'Processing...';
+        if (isConfirmed) return 'Confirmed';
+        if (isPending) return 'You have already requested for this event';
+        if (showOTP) return 'Verify OTP & Confirm';
+        if (successMsg && !showOTP) return 'Request Sent';
+        if (isSoldOut) return 'Sold Out';
+        return 'Confirm Registration';
+    };
 
     return (
         <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden mt-8">
@@ -147,13 +207,15 @@ const EventDetail = () => {
 
                         <button
                             onClick={handleBooking}
-                            disabled={isSoldOut || bookingLoading || (showOTP && !otp)}
-                            className={`w-full py-4 px-6 rounded-xl font-bold text-lg transition shadow-lg ${isSoldOut || (successMsg && !showOTP)
-                                ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                                : 'bg-gray-900 hover:bg-black text-white hover:shadow-xl hover:-translate-y-1'
+                            disabled={isAlreadyBooked || isSoldOut || bookingLoading || (showOTP && !otp) || Boolean(successMsg && !showOTP)}
+                            className={`w-full py-4 px-6 rounded-xl font-bold text-lg transition shadow-lg ${isConfirmed
+                                ? 'bg-green-100 text-green-700 cursor-not-allowed'
+                                : isPending || isSoldOut || (successMsg && !showOTP)
+                                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                    : 'bg-gray-900 hover:bg-black text-white hover:shadow-xl hover:-translate-y-1'
                                 }`}
                         >
-                            {bookingLoading ? 'Processing...' : (showOTP ? 'Verify OTP & Confirm' : (successMsg && !showOTP ? 'Request Sent' : (isSoldOut ? 'Sold Out' : 'Confirm Registration')))}
+                            {getButtonText()}
                         </button>
                         {error && <p className="text-red-500 mt-4 text-center font-medium bg-red-50 p-2 rounded">{error}</p>}
                         {successMsg && <p className="text-green-600 mt-4 text-center font-medium bg-green-50 p-2 rounded">{successMsg}</p>}

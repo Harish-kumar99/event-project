@@ -1,22 +1,26 @@
-import React from "react";
-import { createContext, useState, useEffect } from "react";
+import React, { createContext, useState } from "react";
 import api from "../utils/axios"
 
 export const AuthContext = createContext();
 
+const getInitialUser = () => {
+    try {
+        const storedUser = localStorage.getItem("user");
+        const token = localStorage.getItem("token");
+        if (storedUser && token) {
+            return JSON.parse(storedUser);
+        }
+    } catch (error) {
+        console.error("Failed to restore user from localStorage:", error);
+    }
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
+    return null;
+};
 
 export const AuthProvider = ({ children }) => {
-    const [user, setUser] = React.useState(null)
-    const [loading, setLoading] = React.useState(true)
-    
-    React.useEffect(() => {
-        const storedUser = localStorage.getItem("user")
-        if (storedUser) {
-            setUser(JSON.parse(storedUser))
-        }
-        setLoading(false)
-        
-    },[])
+    const [user, setUser] = useState(getInitialUser);
+    const [loading] = useState(false);
 
     const login = async (email, password) => {
         try {

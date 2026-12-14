@@ -81,12 +81,23 @@ exports.verifyOtp = async (req, res) => {
         }
 
         const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
         // Mark user as verified
         await User.updateOne({ email }, { isVerified: true });
         // Delete the OTP record after successful verification
         await Otp.deleteMany({ email, otp, action: "account_verification" });
-        const token = jwt.sign({ id: user._id, role: "user" }, process.env.JWT_SECRET, { expiresIn: "1d" });
-        res.json({ message: "Account verified successfully", userId: user._id, email: user.email, token });
+        const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "1d" });
+        res.json({
+            message: "Account verified successfully",
+            _id: user._id,
+            userId: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            token
+        });
     } catch (error) {
         console.error(error);
         res.status(500).json({ message: "Server error" });
